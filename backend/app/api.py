@@ -250,6 +250,9 @@ async def event_thumbnail(event_id: int, s: S) -> Response:
     response = await s.media.event_thumbnail(row.external_id)
     if response.status_code == 404 and (path := _archived(s, row.snapshot_path)):
         return FileResponse(path, headers={"cache-control": "private, max-age=86400"})
+    if response.status_code == 200 and row.end_time:
+        # Frigate can still pick a better picture while the event runs; after that it is final.
+        response.headers["cache-control"] = "private, max-age=3600"
     return response
 
 
