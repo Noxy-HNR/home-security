@@ -97,7 +97,10 @@ export function mount(root, [name]) {
     stopMedia();
     const img = document.createElement("img");
     img.alt = `${camera()?.label || name} with detections`;
-    img.src = `${base}/mjpeg?height=720`;
+    // Frigate draws this from the detect stream, so asking for more than that stream's height only
+    // makes it enlarge and encode every frame. The page scales the image to fit either way.
+    const height = Math.min(720, camera()?.detect?.height || 720);
+    img.src = `${base}/mjpeg?height=${height}`;
     img.addEventListener("error", () => note("The camera stream is unavailable."));
     media = img;
     player.append(img);
