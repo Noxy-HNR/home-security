@@ -151,6 +151,23 @@ def test_event_media(authed):
     assert authed.get("/api/events/999999").status_code == 404
 
 
+def test_only_a_finished_events_thumbnail_is_cached(authed):
+    services = authed.app.state.services
+    event = authed.get("/api/events", params={"source": "frigate", "limit": 1}).json()["events"][0]
+
+    def cache_control(end_time):
+        async def set_end():
+            async with services.store.sessions() as session:
+                await session.execute(update(Event).where(Event.id == event["id"]).values(end_time=end_time))
+                await session.commit()
+
+        authed.portal.call(set_end)
+        return authed.get(event["thumbnail_url"]).headers.get("cache-control", "")
+
+    assert "max-age=3600" in cache_control(datetime(2026, 1, 1, tzinfo=UTC))
+    assert "max-age" not in cache_control(None)
+
+
 def test_websocket_pushes_live_updates(authed):
     with authed.websocket_connect("/api/ws") as ws:
         hello = ws.receive_json()
